@@ -8,7 +8,7 @@ import socket
 st.set_page_config(page_title="TerraViva Lab", page_icon="🌍", layout="wide")
 socket.setdefaulttimeout(10)
 
-# ================= 2. Apple Style CSS (统一修正版) =================
+# ================= 2. Apple Style CSS (保持完美排版) =================
 st.markdown("""
 <style>
     /* 全局字体 */
@@ -21,7 +21,7 @@ st.markdown("""
     /* 页面大标题 */
     h1 { font-weight: 700 !important; letter-spacing: -0.02em !important; font-size: 2.0rem !important; }
     
-    /* 🔥 新闻标题 (H3) - 两个板块现在公用这个样式，绝对统一 */
+    /* 新闻标题 (H3) */
     h3 { 
         font-weight: 600 !important; 
         font-size: 16px !important; 
@@ -52,7 +52,7 @@ st.markdown("""
     /* 卡片容器 */
     .stContainer {
         background-color: #ffffff;
-        border: 1px solid #f2f2f7;
+        border: 1px solid #f2f2f6;
         border-radius: 12px;
         box-shadow: 0 1px 4px rgba(0,0,0,0.02);
         padding: 1rem;
@@ -79,7 +79,7 @@ except Exception:
     st.error("❌ 错误：请检查 .streamlit/secrets.toml 配置")
     st.stop()
 
-# ================= 4. 新闻源 =================
+# ================= 4. 新闻源 (保持不变，因为这些源都会报道 COP) =================
 RSS_SOURCES = {
     "The Guardian": "https://www.theguardian.com/environment/climate-crisis/rss",
     "NY Times": "https://rss.nytimes.com/services/xml/rss/nyt/Climate.xml",
@@ -119,15 +119,26 @@ def fetch_all_news():
 def ai_curation(news_items):
     if not news_items: return []
     prompt_data = [{"id": n['id'], "title": n['title'], "summary": n['summary']} for n in news_items]
+    
+    # 🔥🔥🔥 核心修改区：11月特别关注 Prompt 🔥🔥🔥
     prompt = f"""
-    你是一个主编。请从新闻列表中，严格挑选出 **25条** 最有价值的内容。
-    核心领域：1.科技与可持续 2.气候趋势 3.未来材料 4.未来生活方式
+    你是一个专业主编。请从新闻列表中，严格挑选出 **25条** 最有价值的内容。
+    
+    【本月核心关注关键词】：
+    请重点筛选包含以下议题的新闻：
+    - **COP 气候大会 / 巴黎协定** (最高优先级)
+    - **全球变暖 / 气候健康**
+    - **新型能源 / 能源安全**
+    - **社会设计 / 生物多样性**
+
     评分要求 (0-10)：
-    - 重大硬核新闻打 8-10 分。
-    - 有趣的、边缘的、跨界的、设计类的“弱信号”打 5-7 分。
+    - **8-10分 (必选)**：直接涉及 COP 大会、巴黎协定、重大能源政策或气候健康数据的重磅新闻。
+    - **5-7分 (灵感)**：社会设计、生物多样性保护的创新案例、或有趣的跨界“弱信号”。
+    
     返回 JSON 列表: [{{"id": int, "score": int, "reason": "中文点评，一句话", "category": "string"}}]
     数据: {json.dumps(prompt_data)}
     """
+    
     model = genai.GenerativeModel('gemini-2.5-flash')
     try:
         response = model.generate_content(prompt)
@@ -140,8 +151,8 @@ def ai_curation(news_items):
 
 # ================= 6. UI 展示 =================
 
-st.title("🌍 TerraViva Lab：每日情报站")
-st.caption("AI-Powered Intelligence • M4 Pro Optimized")
+st.title("🌍 TerraViva Lab：COP 特别版") # 标题微调提示这是特别版
+st.caption("Focus: COP, Paris Agreement, Biodiversity, New Energy")
 
 with st.sidebar:
     st.markdown("### 控制台")
@@ -152,7 +163,7 @@ with st.sidebar:
         if not raw_news:
             st.error("⚠️ Network Error.")
         else:
-            with st.spinner(f"Gemini is analyzing {len(raw_news)} articles..."):
+            with st.spinner(f"Gemini is analyzing for COP highlights..."):
                 ai_results = ai_curation(raw_news)
             
             if ai_results:
@@ -175,24 +186,17 @@ if 'top_stories' in st.session_state:
 
     tab1, tab2 = st.tabs([f"Top Stories ({len(top)})", f"Inspiration ({len(insp)})"])
 
-    # 统一的卡片渲染函数，保证样式绝对一致
     def render_card(item, is_inspiration=False):
         with st.container():
             col1, col2 = st.columns([5, 1])
             with col1:
-                # 🔥 两个板块统一使用 h3 (###) 渲染标题
                 st.markdown(f"### [{item['title']}]({item['link']})")
-                
-                # 来源和分类
                 category_label = "Inspiration" if is_inspiration else item.get('category', 'General')
                 st.caption(f"{item['source']} • {category_label}")
-                
-                # AI 点评 (统一字号)
                 icon = "✨" if is_inspiration else "💡"
                 st.markdown(f"<span style='color:#48484a; font-size:13px'>{icon} {item['reason']}</span>", unsafe_allow_html=True)
             
             with col2:
-                # 分数样式也统一
                 st.markdown(f"<h3 style='text-align:right; color:#0071e3; font-size:18px !important'>{item['score']}</h3>", unsafe_allow_html=True)
                 if is_inspiration:
                      st.caption("Potential")
@@ -212,4 +216,3 @@ else:
         <p style='font-size: 13px;'>Click the sidebar button to start.</p>
     </div>
     """, unsafe_allow_html=True)
-    
